@@ -15,11 +15,31 @@ export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
 export type StorageDriver = "local" | "s3" | "blob";
 
-/** Explicit STORAGE_DRIVER wins; on Vercel with a Blob store connected, default to "blob". */
+/**
+ * The Vercel Blob read-write token. Vercel names it BLOB_READ_WRITE_TOKEN by default,
+ * or <PREFIX>_READ_WRITE_TOKEN if a custom prefix was chosen when connecting the store.
+ */
+export function blobToken(): string | undefined {
+  if (process.env.BLOB_READ_WRITE_TOKEN) return process.env.BLOB_READ_WRITE_TOKEN;
+  for (const [key, value] of Object.entries(process.env)) {
+    if (key.endsWith("READ_WRITE_TOKEN") && value?.startsWith("vercel_blob_rw_")) return value;
+  }
+  return undefined;
+}
+
+/** Hosts like Vercel have a read-only, throwaway disk: local storage can't work there. */
+const EPHEMERAL_HOST = !!process.env.VERCEL;
+
 export function storageDriver(): StorageDriver {
   const d = process.env.STORAGE_DRIVER;
-  if (d === "local" || d === "s3" || d === "blob") return d;
-  return process.env.BLOB_READ_WRITE_TOKEN ? "blob" : "local";
+  if (d === "s3" || d === "blob") return d;
+  if (blobToken()) return "blob";
+  if (EPHEMERAL_HOST) {
+    throw new Error(
+      "Photo storage isn't connected. In Vercel, open Storage → create a Blob store, connect it to this project, then redeploy.",
+    );
+  }
+  return "local";
 }
 
 export const LOCAL_UPLOAD_DIR = path.join(process.cwd(), "storage", "uploads");
@@ -48,7 +68,7 @@ export async function saveImage(file: File): Promise<string> {
 
   const driver = storageDriver();
   if (driver === "blob") {
-    const blob = await put(`uploads/${name}`, body, { access: "public", contentType: file.type, addRandomSuffix: false });
+    const blob = await put(`uploads/${name}`, body, { access: "public", contentType: file.type, addRandomSuffix: false, token: blobToken() });
     return blob.url;
   }
 
@@ -79,8 +99,8 @@ export async function deleteImage(url: string) {
       const full = path.join(LOCAL_UPLOAD_DIR, rel);
       if (!full.startsWith(LOCAL_UPLOAD_DIR)) return;
       await unlink(full);
-    } else if (/\.blob\.vercel-storage\.com\//.test(url) && process.env.BLOB_READ_WRITE_TOKEN) {
-      await del(url);
+    } else if (/\.blob\.vercel-storage\.com\//.test(url) && blobToken()) {
+      await del(url, { token: blobToken() });
     } else if (storageDriver() === "s3" && process.env.S3_PUBLIC_URL && url.startsWith(process.env.S3_PUBLIC_URL)) {
       const key = url.slice(process.env.S3_PUBLIC_URL.replace(/\/$/, "").length + 1);
       await s3Client().send(new DeleteObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key }));

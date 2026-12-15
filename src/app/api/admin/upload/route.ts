@@ -1,12 +1,16 @@
 import { NextResponse } from "next/server";
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { getSession } from "@/lib/session";
-import { ALLOWED_IMAGE_TYPES, MAX_IMAGE_BYTES, saveImage, storageDriver } from "@/lib/storage";
+import { ALLOWED_IMAGE_TYPES, MAX_IMAGE_BYTES, blobToken, saveImage, storageDriver } from "@/lib/storage";
 
 /** Tells the admin UI how to upload: straight to Vercel Blob, or via this route. */
 export async function GET() {
   if (!(await getSession())) return NextResponse.json({ error: "Unauthorised" }, { status: 401 });
-  return NextResponse.json({ driver: storageDriver() });
+  try {
+    return NextResponse.json({ driver: storageDriver() });
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : "Storage not configured" }, { status: 503 });
+  }
 }
 
 export async function POST(req: Request) {
@@ -20,6 +24,7 @@ export async function POST(req: Request) {
       const result = await handleUpload({
         body,
         request: req,
+        token: blobToken(),
         onBeforeGenerateToken: async (pathname) => {
           if (!pathname.startsWith("uploads/")) throw new Error("Invalid upload path");
           return {

@@ -6,13 +6,14 @@ const MAX_BYTES = 10 * 1024 * 1024;
 
 let driverPromise: Promise<string> | null = null;
 function getDriver() {
-  driverPromise ??= fetch("/api/admin/upload")
-    .then((r) => r.json() as Promise<{ driver?: string }>)
-    .then((d) => d.driver ?? "local")
-    .catch(() => {
+  driverPromise ??= fetch("/api/admin/upload").then(async (r) => {
+    const d = (await r.json().catch(() => ({}))) as { driver?: string; error?: string };
+    if (!r.ok || !d.driver) {
       driverPromise = null;
-      return "local";
-    });
+      throw new Error(d.error ?? "Couldn't reach the upload service");
+    }
+    return d.driver;
+  });
   return driverPromise;
 }
 
