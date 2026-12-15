@@ -34,7 +34,10 @@ export function GalleryManager({ items }: { items: Item[] }) {
     try {
       const urls = await uploadImages(files);
       let order = items.length;
-      for (const url of urls) await saveGalleryImage(null, { url, caption: "", room: "", sortOrder: order++ });
+      for (const url of urls) {
+        const res = await saveGalleryImage(null, { url, caption: "", room: "", sortOrder: order++ });
+        if (!res.ok) throw new Error(res.error);
+      }
       toast.success(`${urls.length} photo${urls.length > 1 ? "s" : ""} added to the gallery`);
       router.refresh();
     } catch (e) {
