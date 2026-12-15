@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const remotePatterns: NonNullable<NextConfig["images"]>["remotePatterns"] = [
   { protocol: "https", hostname: "images.unsplash.com" },
+  // Vercel Blob public stores
+  { protocol: "https", hostname: "*.public.blob.vercel-storage.com" },
 ];
 
 // Allow images served from the S3 / R2 public bucket URL

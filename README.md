@@ -4,7 +4,7 @@ Catalogue site for a furniture store. **No cart or payments:** every product lea
 The owner edits products, photos and page text at `/admin`.
 
 **Stack:** Next.js 15 (App Router, TypeScript) · Tailwind CSS v4 · shadcn/ui · Lucide · React Hook Form + Zod ·
-Framer Motion · TanStack Table · Prisma + PostgreSQL · S3-compatible image storage · Resend (email).
+Framer Motion · TanStack Table · Prisma + PostgreSQL · Vercel Blob / S3-compatible image storage · Resend (email).
 
 ## Palette (60 / 30 / 10)
 
@@ -51,9 +51,11 @@ Environment variables are documented in `.env.example`.
 
 1. **Database:** any Postgres, such as Neon or Supabase. Set `DATABASE_URL` and drop `pgbouncer=true`
    unless you connect through a pooler. Run `npm run db:deploy`, then `npm run db:seed` once.
-2. **Images:** set `STORAGE_DRIVER=s3` plus the `S3_*` variables (Cloudflare R2 or AWS S3).
-   `S3_PUBLIC_URL` is the bucket's public base URL. The `local` driver writes to `storage/uploads`
-   and only suits a server with a persistent disk.
+2. **Images:**
+   - **On Vercel:** go to Storage → Create → **Blob** (public access) and connect it to the project.
+     This sets `BLOB_READ_WRITE_TOKEN`, and the admin then uploads photos straight to Blob, up to 10 MB each.
+   - **Elsewhere:** set `STORAGE_DRIVER=s3` plus the `S3_*` variables (Cloudflare R2 or AWS S3).
+   - `local` writes to `storage/uploads` and only suits a server with a persistent disk.
 3. **Email:** set `RESEND_API_KEY`, a verified `ENQUIRY_FROM_EMAIL`, and optionally `ENQUIRY_TO_EMAIL`
    (it defaults to the email in Site content). Without a key, enquiries are still saved to the admin inbox.
 4. Set `SESSION_SECRET` to 32+ random characters and `NEXT_PUBLIC_SITE_URL` to the live domain.
