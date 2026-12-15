@@ -43,3 +43,6 @@ next-env.d.ts
 !.env.example
 
 /storage
+
+# Vercel CLI
+.vercel

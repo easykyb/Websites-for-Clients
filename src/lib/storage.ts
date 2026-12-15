@@ -27,13 +27,23 @@ export function blobToken(): string | undefined {
   return undefined;
 }
 
+/** Newer Vercel Blob stores authenticate with BLOB_STORE_ID + Vercel OIDC instead of a token. */
+export function blobConfigured() {
+  return !!(blobToken() || process.env.BLOB_STORE_ID);
+}
+
+/** "token": browser uploads use client tokens. "presigned": OIDC stores use presigned URLs. */
+export function blobUploadMode(): "token" | "presigned" {
+  return blobToken() ? "token" : "presigned";
+}
+
 /** Hosts like Vercel have a read-only, throwaway disk: local storage can't work there. */
 const EPHEMERAL_HOST = !!process.env.VERCEL;
 
 export function storageDriver(): StorageDriver {
   const d = process.env.STORAGE_DRIVER;
   if (d === "s3" || d === "blob") return d;
-  if (blobToken()) return "blob";
+  if (blobConfigured()) return "blob";
   if (EPHEMERAL_HOST) {
     throw new Error(
       "Photo storage isn't connected. In Vercel, open Storage → create a Blob store, connect it to this project, then redeploy.",
@@ -68,7 +78,7 @@ export async function saveImage(file: File): Promise<string> {
 
   const driver = storageDriver();
   if (driver === "blob") {
-    const blob = await put(`uploads/${name}`, body, { access: "public", contentType: file.type, addRandomSuffix: false, token: blobToken() });
+    const blob = await put(`uploads/${name}`, body, { access: "public", contentType: file.type, addRandomSuffix: false, ...(blobToken() ? { token: blobToken() } : {}) });
     return blob.url;
   }
 
@@ -99,8 +109,8 @@ export async function deleteImage(url: string) {
       const full = path.join(LOCAL_UPLOAD_DIR, rel);
       if (!full.startsWith(LOCAL_UPLOAD_DIR)) return;
       await unlink(full);
-    } else if (/\.blob\.vercel-storage\.com\//.test(url) && blobToken()) {
-      await del(url, { token: blobToken() });
+    } else if (/\.blob\.vercel-storage\.com\//.test(url) && blobConfigured()) {
+      await del(url, blobToken() ? { token: blobToken() } : undefined);
     } else if (storageDriver() === "s3" && process.env.S3_PUBLIC_URL && url.startsWith(process.env.S3_PUBLIC_URL)) {
       const key = url.slice(process.env.S3_PUBLIC_URL.replace(/\/$/, "").length + 1);
       await s3Client().send(new DeleteObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key }));
